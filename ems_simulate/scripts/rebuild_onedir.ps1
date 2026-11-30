@@ -17,6 +17,11 @@ $env:EMS_PYINSTALLER_CONSOLE = "1"   # 保留控制台便于看日志；交付�
 & $pyi ems_simulate_backend.spec --noconfirm --distpath dist --workpath build
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller 构建失败 (exit $LASTEXITCODE)" }
 
+# 本地补丁⑬：PyPI c104 2.2.1 的 _c104.pyd 缺空套接字守卫，主站-仿真的对端接受连接后马上断开时进程会崩
+# （0xc0000005，_c104.pyd + 0xdef64）。产物里的 pyd 必须是补丁版；不是已知的官方版/补丁版就中止，别发包。
+& $py (Join-Path $root "scripts\patch_c104_socket_write.py") (Join-Path $root "dist\ems_simulate_backend\_internal\c104\_c104.cp312-win_amd64.pyd")
+if ($LASTEXITCODE -ne 0) { throw "c104 空套接字守卫补丁失败 (exit $LASTEXITCODE)" }
+
 Write-Host ""
 Write-Host "构建完成: $root\dist\ems_simulate_backend\"
 Write-Host "部署提醒: config.ini 与 data\ems.db 需放在 exe 同级目录（onedir 不打包二者）"

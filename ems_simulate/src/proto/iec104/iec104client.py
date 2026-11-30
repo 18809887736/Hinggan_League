@@ -16,6 +16,9 @@ from src.device.core.message.message_capture import MessageCapture
 from src.proto.iec104.log import log
 from src.proto.iec104.tls import IEC104OneWayTlsConfig, TlsClientBridge
 
+# 本地补丁⑭：IEC104 的全局公共地址，总召唤发给它等于召唤全部站（c104 自带初始化用的也是它）
+_GLOBAL_COMMON_ADDRESS = 65535
+
 
 class IEC104Client:
     def __init__(
@@ -47,10 +50,12 @@ class IEC104Client:
         connection_port = self._tls_bridge.local_port if self._tls_bridge else self.port
         self.client = c104.Client(transport_security=transport_security)
         self.client.originator_address = originator_address
+        # 本地补丁⑭：以 Init.MUTED 建连接，STARTDT 和连接时总召唤改由 _on_state_change 发
+        self._general_interrogation_on_connect = general_interrogation_on_connect
         self.connection: c104.Connection = self.client.add_connection(
             ip=connection_ip,
             port=connection_port,
-            init=c104.Init.INTERROGATION if general_interrogation_on_connect else c104.Init.NONE,
+            init=c104.Init.MUTED,
         )
         self.connection.originator_address = originator_address
         self.connection.protocol_parameters.connection_timeout = connection_timeout
@@ -80,6 +85,15 @@ class IEC104Client:
     def _on_state_change(self, connection: c104.Connection, state: c104.ConnectionState) -> None:
         """记录 c104 连接状态，并区分主动关闭和非预期掉线。"""
         endpoint = f"{self.ip}:{self.port}"
+        # 本地补丁⑭：不用 c104 自带初始化——它等总召应答后会无条件置 OPEN，对端先断开时会把"已断开待重连"盖掉
+        # 连接已断开时下面两个调用返回 False；回调抛异常会搅乱 c104 的回调机制，所以兜住
+        try:
+            if state == c104.ConnectionState.OPEN_MUTED:
+                connection.unmute()
+            elif state == c104.ConnectionState.OPEN and self._general_interrogation_on_connect:
+                connection.interrogation(common_address=_GLOBAL_COMMON_ADDRESS, wait_for_response=False)
+        except Exception as e:
+            log.error(f"发送连接初始化命令失败: {e}")
         open_states = {
             c104.ConnectionState.OPEN,
             c104.ConnectionState.OPEN_MUTED,
