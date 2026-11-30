@@ -55,9 +55,9 @@ if (Test-Path $db) { Remove-Item $db -Force }
 & $sqlite $db ".read $(Join-Path $here 'assets\ems.dump.sql')"
 Write-Host '[3/6] data\ems.db 已由基线 dump 重建'
 
-# 4) 源码（GPL 合规，含 4 处本地补丁与构建脚本）
+# 4) 源码（GPL 合规，含全部本地补丁与构建脚本；不拷 ems_simulate\log——从源码跑过后端会在那里留日志）
 robocopy $src (Join-Path $out 'source') /E /NFL /NDL /NJH /NJS /NP `
-    /XD .venv .venv-win dist build .git .pytest_cache .ruff_cache __pycache__ node_modules | Out-Null
+    /XD "$src\log" .venv .venv-win dist build .git .pytest_cache .ruff_cache __pycache__ node_modules | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "robocopy source 失败 ($LASTEXITCODE)" }
 Write-Host '[4/6] source\ 已拷入（GPL 全源码）'
 

@@ -1,6 +1,6 @@
 # 对外统一交付物（Windows 原生版仿真器）
 
-> 目标：把 ems_simulate（含 4 处本地补丁、SQLite 版）以**解压即用**的形态交付到同事的 Windows 机器，替代 10.0.0.9 的 Docker 部署。对应规划：`发布/兴安盟仿真器 Windows 原生部署规划（SQLite 版）.md`。
+> 目标：把 ems_simulate（含全部本地补丁、SQLite 版）以**解压即用**的形态交付到同事的 Windows 机器，替代 10.0.0.9 的 Docker 部署。对应规划：`发布/兴安盟仿真器 Windows 原生部署规划（SQLite 版）.md`。
 
 ## 目录说明
 
