@@ -1,0 +1,31 @@
+sequenceDiagram
+  autonumber
+  participant D as 被测端 qplantagc<br/>DUT
+  participant M as PLC-仿真<br/>Modbus 服务端与测点<br/>Modbus server and points
+  participant P as PLC 计算线程<br/>calculator thread
+  participant N as NCS 计算线程<br/>calculator thread
+  participant S as NCS-仿真<br/>测点与 104 服务端<br/>points and 104 server
+  D->>M: 06 写寄存器 51 = 123 · write register 51
+  Note over M: YS1 原来是 4，现在改成 123，发出值变化信号 · YS1 goes from 4 to 123 and signals
+  M-->>P: PLC 线程：映射 1 排队 · PLC thread queues mapping 1
+  M-->>N: NCS 线程也订阅了它：映射 5 排队 · NCS thread subscribes too, queues mapping 5
+  par PLC 线程 · PLC thread
+    P->>M: 写回 YC301：4 → 6 · write back
+    M-->>D: DUT 轮询时读到 6 · read back = 6
+  and NCS 线程，按排队先后逐条算 · NCS thread, first in first out
+    N->>S: 映射 5：写回 YC501：4.01 → 6.0 · mapping 5 writes YC501
+    S-->>N: YC501 变了，映射 88、60~63 排队 · YC501 changed, queue 88, 60~63
+    N->>S: 映射 88：写回 YC222 · mapping 88 writes YC222
+    S-->>N: YC222 变了，映射 90~93 排队 · YC222 changed, queue 90 to 93
+    N->>S: 映射 60：写回 YC503 · mapping 60 writes YC503
+    S-->>N: YC503 变了，映射 89 排在最后 · YC503 changed, 89 queued last
+    N->>S: 映射 61~63：写回 YC507~509 · mappings 61 to 63 write the currents
+    N->>S: 映射 90~93 先用旧无功写 YC224、YC216~218 · 90 to 93 run with old Q
+    N->>S: 映射 89：写回 YC223 · mapping 89 writes YC223
+    S-->>N: YC223 变了，映射 90~93 再排队 · YC223 changed, requeue 90 to 93
+    N->>S: 映射 90~93 重算改写，量间自洽了 · 90 to 93 rewrite, consistent now
+    S-->>D: 每秒周期上送，总召唤也带新值 · cyclic upload every second
+  end
+  Note over D,S: 两台设备各有一个计算线程，互不等待 · each device has its own thread, they do not wait for each other
+  Note over D,S: 同一批下游不是按层算的：排在前面的先用旧值写出，后面的源点到了再改写 · within a batch, a mapping queued earlier writes from stale inputs first and is rewritten later
+  Note over D,S: 每一步只在结果与当前值相差超过 1e-6 时才写 · a write happens only when the result differs by more than 1e-6

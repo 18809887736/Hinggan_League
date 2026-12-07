@@ -1,0 +1,12 @@
+{
+  "theme": "default",
+  "themeVariables": {
+    "fontFamily": "Microsoft YaHei, Segoe UI, Arial, sans-serif",
+    "fontSize": "16px",
+    "lineColor": "#475569",
+    "primaryBorderColor": "#64748b",
+    "primaryTextColor": "#111827"
+  },
+  "flowchart": { "htmlLabels": true, "curve": "linear", "useMaxWidth": false, "nodeSpacing": 30, "rankSpacing": 50, "padding": 12, "wrappingWidth": 620 },
+  "sequence": { "useMaxWidth": false, "mirrorActors": false, "actorFontSize": 15, "messageFontSize": 14, "noteFontSize": 13, "noteTextColor": "#111827", "noteBackColor": "#fef9c3", "noteLineColor": "#a16207", "diagramMarginX": 14, "diagramMarginY": 10, "boxMargin": 8, "width": 200, "wrappingWidth": 420 }
+}

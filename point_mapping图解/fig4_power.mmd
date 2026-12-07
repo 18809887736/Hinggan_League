@@ -1,0 +1,97 @@
+graph LR
+  classDef drv fill:#f3e8ff,stroke:#6b21a8,stroke-width:2px,color:#000
+  classDef tgt fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px,color:#000
+  classDef bus fill:#fce7f3,stroke:#be185d,stroke-width:2px,color:#000
+  classDef note fill:#f8fafc,stroke:#94a3b8,stroke-width:1px,color:#000
+
+  subgraph B2["2号母线这一半，形状相同 · the bus 2 half, same shape"]
+    direction LR
+    c1["遥设 YS6<br/>PLC-仿真，DUT 写 06<br/><span style='font-size:13px;color:#555'>dispatch YS6, written by the DUT</span>"]:::drv
+    c2["功率因数 YC915<br/><span style='font-size:13px;color:#555'>power factor</span>"]:::drv
+    d1["遥设 YS7<br/>PLC-仿真，DUT 写 06<br/><span style='font-size:13px;color:#555'>dispatch YS7, written by the DUT</span>"]:::drv
+    d2["功率因数 YC1015<br/><span style='font-size:13px;color:#555'>power factor</span>"]:::drv
+    v2["线电压 YC904<br/><span style='font-size:13px;color:#555'>line voltage</span>"]:::drv
+    fc["YC305 指令反馈<br/><span style='font-size:13px;color:#555'>command feedback</span>"]:::tgt
+    pc["YC901 3号机组有功<br/><span style='font-size:13px;color:#555'>unit 3 active power</span>"]:::tgt
+    qc["YC903 3号机组无功<br/><span style='font-size:13px;color:#555'>unit 3 reactive power</span>"]:::tgt
+    ic["YC907/908/909<br/>3号机组三相电流<br/><span style='font-size:13px;color:#555'>unit 3 currents</span>"]:::tgt
+    fd["YC307 指令反馈<br/><span style='font-size:13px;color:#555'>command feedback</span>"]:::tgt
+    pd["YC1001 4号机组有功<br/><span style='font-size:13px;color:#555'>unit 4 active power</span>"]:::tgt
+    qd["YC1003 4号机组无功<br/><span style='font-size:13px;color:#555'>unit 4 reactive power</span>"]:::tgt
+    i4["YC1007/1008/1009<br/>4号机组三相电流<br/><span style='font-size:13px;color:#555'>unit 4 currents</span>"]:::tgt
+    bp2["YC235 2号母线有功<br/><span style='font-size:13px;color:#555'>bus 2 active power</span>"]:::bus
+    bq2["YC236 2号母线无功<br/><span style='font-size:13px;color:#555'>bus 2 reactive power</span>"]:::bus
+    bf2["YC237 2号母线功率因数<br/><span style='font-size:13px;color:#555'>bus 2 power factor</span>"]:::bus
+    bi2["YC229/230/231<br/>2号母线三相电流，电压取自 YC232<br/><span style='font-size:13px;color:#555'>bus 2 currents, voltage from YC232</span>"]:::bus
+    c1 -->|"id 3"| fc
+    c1 -->|"id 7"| pc
+    c2 -->|"id 7"| pc
+    d1 -->|"id 4"| fd
+    d1 -->|"id 8"| pd
+    d2 -->|"id 8"| pd
+    pc -->|"id 72"| qc
+    c2 -->|"id 72"| qc
+    pc -->|"id 73~75"| ic
+    c2 -->|"id 73~75"| ic
+    v2 -.->|"id 73~75"| ic
+    pd -->|"id 78"| qd
+    d2 -->|"id 78"| qd
+    pd -->|"id 79~81"| i4
+    d2 -->|"id 79~81"| i4
+    v2 -.->|"id 79~81，经 via YC1004"| i4
+    pc -->|"id 101"| bp2
+    pd -->|"id 101"| bp2
+    qc -->|"id 102"| bq2
+    qd -->|"id 102"| bq2
+    bp2 -->|"id 103"| bf2
+    bq2 -->|"id 103"| bf2
+    bp2 -->|"id 104~106"| bi2
+    bq2 -->|"id 104~106"| bi2
+  end
+
+  subgraph B1["1号母线这一半 · the bus 1 half"]
+    direction LR
+    a1["遥设 YS1<br/>PLC-仿真，DUT 写 06<br/><span style='font-size:13px;color:#555'>dispatch YS1, written by the DUT</span>"]:::drv
+    a2["功率因数 YC515<br/><span style='font-size:13px;color:#555'>power factor</span>"]:::drv
+    b1["遥设 YS4<br/>PLC-仿真，DUT 写 06<br/><span style='font-size:13px;color:#555'>dispatch YS4, written by the DUT</span>"]:::drv
+    b2["功率因数 YC615<br/><span style='font-size:13px;color:#555'>power factor</span>"]:::drv
+    v1["线电压 YC504<br/><span style='font-size:13px;color:#555'>line voltage</span>"]:::drv
+    fa["YC301 指令反馈<br/><span style='font-size:13px;color:#555'>command feedback</span>"]:::tgt
+    pa["YC501 1号机组有功<br/><span style='font-size:13px;color:#555'>unit 1 active power</span>"]:::tgt
+    qa["YC503 1号机组无功<br/><span style='font-size:13px;color:#555'>unit 1 reactive power</span>"]:::tgt
+    ia["YC507/508/509<br/>1号机组三相电流<br/><span style='font-size:13px;color:#555'>unit 1 currents</span>"]:::tgt
+    fb["YC303 指令反馈<br/><span style='font-size:13px;color:#555'>command feedback</span>"]:::tgt
+    pb["YC601 2号机组有功<br/><span style='font-size:13px;color:#555'>unit 2 active power</span>"]:::tgt
+    qb["YC603 2号机组无功<br/><span style='font-size:13px;color:#555'>unit 2 reactive power</span>"]:::tgt
+    ib["YC607/608/609<br/>2号机组三相电流<br/><span style='font-size:13px;color:#555'>unit 2 currents</span>"]:::tgt
+    bp1["YC222 1号母线有功<br/><span style='font-size:13px;color:#555'>bus 1 active power</span>"]:::bus
+    bq1["YC223 1号母线无功<br/><span style='font-size:13px;color:#555'>bus 1 reactive power</span>"]:::bus
+    bf1["YC224 1号母线功率因数<br/><span style='font-size:13px;color:#555'>bus 1 power factor</span>"]:::bus
+    bi1["YC216/217/218<br/>1号母线三相电流，电压取自 YC219<br/><span style='font-size:13px;color:#555'>bus 1 currents, voltage from YC219</span>"]:::bus
+    a1 -->|"id 1"| fa
+    a1 -->|"id 5"| pa
+    a2 -->|"id 5"| pa
+    b1 -->|"id 2"| fb
+    b1 -->|"id 6"| pb
+    b2 -->|"id 6"| pb
+    pa -->|"id 60"| qa
+    a2 -->|"id 60"| qa
+    pa -->|"id 61~63"| ia
+    a2 -->|"id 61~63"| ia
+    v1 -.->|"id 61~63"| ia
+    pb -->|"id 66"| qb
+    b2 -->|"id 66"| qb
+    pb -->|"id 67~69"| ib
+    b2 -->|"id 67~69"| ib
+    v1 -.->|"id 67~69，经 via YC604"| ib
+    pa -->|"id 88"| bp1
+    pb -->|"id 88"| bp1
+    qa -->|"id 89"| bq1
+    qb -->|"id 89"| bq1
+    bp1 -->|"id 90"| bf1
+    bq1 -->|"id 90"| bf1
+    bp1 -->|"id 91~93"| bi1
+    bq1 -->|"id 91~93"| bi1
+  end
+
+  LEG["图例：紫 = 驱动点，蓝 = 机组级派生点，粉 = 母线级派生点<br/>边上的 id 是 point_mapping 表的 id，虚线 = 电压参与电流公式<br/><span style='font-size:13px;color:#555'>legend: purple = drivers, blue = unit-level derived points, pink = bus-level derived points<br/>the id on an edge is point_mapping.id, dotted = a voltage feeding a current formula</span>"]:::note

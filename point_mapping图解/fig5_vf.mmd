@@ -1,0 +1,47 @@
+graph LR
+  classDef drv fill:#f3e8ff,stroke:#6b21a8,stroke-width:2px,color:#000
+  classDef tgt fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px,color:#000
+  classDef note fill:#f8fafc,stroke:#94a3b8,stroke-width:1px,color:#000
+
+  subgraph FQ["全站频率出自一个点 · one frequency point for the whole plant"]
+    direction LR
+    F0["YC502 1号机组频率<br/>窄带宽 49.97 至 50.03 Hz<br/><span style='font-size:13px;color:#555'>unit 1 frequency, narrow band</span>"]:::drv
+    F1["YC1002<br/>4号机组频率<br/><span style='font-size:13px;color:#555'>unit 4 frequency</span>"]:::tgt
+    F2["YC238<br/>2号母线频率<br/><span style='font-size:13px;color:#555'>bus 2 frequency</span>"]:::tgt
+    F3["YC602<br/>2号机组频率<br/><span style='font-size:13px;color:#555'>unit 2 frequency</span>"]:::tgt
+    F4["YC225<br/>1号母线频率<br/><span style='font-size:13px;color:#555'>bus 1 frequency</span>"]:::tgt
+    F5["YC902<br/>3号机组频率<br/><span style='font-size:13px;color:#555'>unit 3 frequency</span>"]:::tgt
+    F0 -->|"id 99"| F1
+    F0 -->|"id 100"| F2
+    F0 -->|"id 86"| F3
+    F0 -->|"id 87"| F4
+    F0 -->|"id 98"| F5
+  end
+
+  subgraph V2B["从 3号机组的线电压铺开 · fan-out from the unit 3 line voltage"]
+    direction LR
+    R2["YC904 3号机组线电压 uab<br/>窄带宽 10.42 至 10.58 kV<br/><span style='font-size:13px;color:#555'>unit 3 line voltage, narrow band</span>"]:::drv
+    U3["YC905/906<br/>3号机组线电压 ubc、uca<br/><span style='font-size:13px;color:#555'>unit 3 other voltages</span>"]:::tgt
+    UB2["YC232/233/234<br/>2号母线三相电压<br/><span style='font-size:13px;color:#555'>bus 2 voltages</span>"]:::tgt
+    V4["YC1004<br/>4号机组线电压 uab<br/><span style='font-size:13px;color:#555'>unit 4 line voltage</span>"]:::tgt
+    U4["YC1005/1006<br/>4号机组线电压 ubc、uca<br/><span style='font-size:13px;color:#555'>unit 4 other voltages</span>"]:::tgt
+    R2 -->|"id 70、71"| U3
+    R2 -->|"id 95~97"| UB2
+    R2 -->|"id 94"| V4
+    V4 -->|"id 76、77"| U4
+  end
+
+  subgraph V1["从 1号机组的线电压铺开 · fan-out from the unit 1 line voltage"]
+    direction LR
+    R1["YC504 1号机组线电压 uab<br/>窄带宽 10.42 至 10.58 kV<br/><span style='font-size:13px;color:#555'>unit 1 line voltage, narrow band</span>"]:::drv
+    U1["YC505/506<br/>1号机组线电压 ubc、uca<br/><span style='font-size:13px;color:#555'>unit 1 other voltages</span>"]:::tgt
+    UB1["YC219/220/221<br/>1号母线三相电压<br/><span style='font-size:13px;color:#555'>bus 1 voltages</span>"]:::tgt
+    V2["YC604<br/>2号机组线电压 uab<br/><span style='font-size:13px;color:#555'>unit 2 line voltage</span>"]:::tgt
+    U2["YC605/606<br/>2号机组线电压 ubc、uca<br/><span style='font-size:13px;color:#555'>unit 2 other voltages</span>"]:::tgt
+    R1 -->|"id 58、59"| U1
+    R1 -->|"id 83~85"| UB1
+    R1 -->|"id 82"| V2
+    V2 -->|"id 64、65"| U2
+  end
+
+  LEG["图例：紫 = 驱动点（窄带宽，按「开始」后小幅起伏），蓝 = 被映射锁定的派生点；边上的 id 是 point_mapping 表的 id；YC604、YC1004 两个点在功率链那张图里也出现<br/><span style='font-size:13px;color:#555'>legend: purple = drivers (narrow band, small fluctuation after Start), blue = derived points locked by mapping, the id on an edge is point_mapping.id, and YC604 and YC1004 also appear in the power chain diagram</span>"]:::note

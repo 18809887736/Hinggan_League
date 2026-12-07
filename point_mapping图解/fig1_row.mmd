@@ -1,0 +1,26 @@
+graph TB
+  classDef src fill:#f3e8ff,stroke:#6b21a8,stroke-width:2px,color:#000
+  classDef fml fill:#fef9c3,stroke:#a16207,stroke-width:2px,color:#000
+  classDef tgt fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px,color:#000
+  classDef note fill:#f8fafc,stroke:#94a3b8,stroke-width:1px,color:#000
+
+  subgraph ROW["point_mapping 的一行 = 一条规则：目标点 = 公式(源点) · one row = one rule: target = formula(sources)"]
+    direction LR
+    S2["源点一 source_point_codes<br/>YS1，在 PLC-仿真；变量名 alias = YS1<br/><span style='font-size:13px;color:#555'>source 1: YS1 on PLC-仿真, alias YS1</span>"]:::src
+    S1["源点二 source_point_codes<br/>YC515，在 NCS-仿真；变量名 alias = PF<br/><span style='font-size:13px;color:#555'>source 2: YC515 on NCS-仿真, alias PF</span>"]:::src
+    F["公式 formula（id = 5）<br/>有功 = 遥设限幅到铭牌，再加功率因数带来的小偏差<br/><span style='font-size:13px;color:#555'>active power = dispatch clamped to nameplate, plus a small deviation from power factor<br/>min(max(min(max(YS1, 0), 6) + min(max(2.5 * (PF - 0.8), -0.02), 0.02), 0), 6)</span>"]:::fml
+    T["目标点 target_point_code<br/>YC501 1号机组有功功率<br/>所在设备 device_name = NCS-仿真<br/><span style='font-size:13px;color:#555'>the target: YC501, unit 1 active power, on NCS-仿真</span>"]:::tgt
+    S1 --> F
+    S2 --> F
+    F -->|"写回目标点<br/>written back"| T
+  end
+
+  subgraph FACTS["这张表的规矩 · rules of the table"]
+    direction LR
+    N1["enable = 1 才会被装载<br/><span style='font-size:13px;color:#555'>loaded only when enable = 1</span>"]:::note
+    N2["一个目标点最多一条映射<br/>唯一索引 (device_name, target_point_code)<br/><span style='font-size:13px;color:#555'>at most one mapping per target point</span>"]:::note
+    N3["device_name 指目标点所在的设备<br/>源点可以放在别的设备上<br/><span style='font-size:13px;color:#555'>device_name is where the target lives, and sources may sit on other devices</span>"]:::note
+    N4["现网 57 条全部启用<br/>PLC-仿真 4 条，NCS-仿真 53 条<br/><span style='font-size:13px;color:#555'>all 57 live rows enabled: 4 on PLC-仿真, 53 on NCS-仿真</span>"]:::note
+    N1 ~~~ N2 ~~~ N3 ~~~ N4
+  end
+  ROW -.- FACTS

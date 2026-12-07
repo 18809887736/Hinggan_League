@@ -1,0 +1,20 @@
+graph LR
+  classDef root fill:#fef9c3,stroke:#a16207,stroke-width:2px,color:#000
+  classDef ok fill:#dcfce7,stroke:#15803d,stroke-width:2px,color:#000
+  classDef bad fill:#fecaca,stroke:#b91c1c,stroke-width:2px,color:#000
+  classDef warn fill:#fce7f3,stroke:#be185d,stroke-width:2px,color:#000
+
+  F["公式 formula：一个 Python 表达式，按白名单求值<br/><span style='font-size:13px;color:#555'>a Python expression evaluated against a whitelist</span>"]:::root
+  F --> OK["可以写<br/><span style='font-size:13px;color:#555'>allowed</span>"]:::ok
+  F --> NO["不能写<br/><span style='font-size:13px;color:#555'>not supported</span>"]:::bad
+  F --> ERR["算不出来时<br/><span style='font-size:13px;color:#555'>when evaluation fails</span>"]:::warn
+  OK --> O1["数字、变量<br/><span style='font-size:13px;color:#555'>numbers and names</span>"]:::ok
+  OK --> O2["加减乘除，除法是真除法；负号；位运算<br/><span style='font-size:13px;color:#555'>arithmetic with true division, unary minus and bitwise</span>"]:::ok
+  OK --> O3["函数只有 sqrt、abs、min、max<br/><span style='font-size:13px;color:#555'>only these four functions</span>"]:::ok
+  NO --> N1["幂运算、pow 及其他函数<br/><span style='font-size:13px;color:#555'>the power operator, pow and other functions</span>"]:::bad
+  NO --> N2["比较、条件表达式<br/><span style='font-size:13px;color:#555'>comparisons, conditional expressions</span>"]:::bad
+  ERR --> E1["结果为空，目标点保持原值<br/><span style='font-size:13px;color:#555'>empty result: the target keeps its old value</span>"]:::warn
+  ERR --> E2["常见原因：除零、负数开方、语法不认识<br/><span style='font-size:13px;color:#555'>usual causes: division by zero, square root of a negative, unknown syntax</span>"]:::warn
+  ERR --> E3["日志里搜 Eval error<br/><span style='font-size:13px;color:#555'>search the log for Eval error</span>"]:::warn
+  O3 -.- T2["现网写法：平方写成 P * P，不用幂<br/><span style='font-size:13px;color:#555'>live style: squares as P * P, no power operator</span>"]:::root
+  O2 -.- T1["现网写法：用 max(x, 0.001) 防除零<br/><span style='font-size:13px;color:#555'>live style: max(x, 0.001) against division by zero</span>"]:::root

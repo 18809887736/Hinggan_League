@@ -1,0 +1,47 @@
+graph TD
+  classDef eng fill:#dcfce7,stroke:#15803d,stroke-width:2px,color:#000
+  classDef gate fill:#fef9c3,stroke:#a16207,stroke-width:2px,color:#000
+  classDef drv fill:#f3e8ff,stroke:#6b21a8,stroke-width:2px,color:#000
+  classDef tgt fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px,color:#000
+  classDef bad fill:#fecaca,stroke:#b91c1c,stroke-width:2px,color:#000
+  classDef skip fill:#f1f5f9,stroke:#64748b,stroke-width:1px,color:#000
+
+  subgraph LOAD["启动时装载 · loading at startup"]
+    direction TB
+    A1["建好全部设备，协议还没启动<br/><span style='font-size:13px;color:#555'>all devices built, protocols not started yet</span>"]:::skip --> A2["整张表读一次，逐台设备交给计算器<br/><span style='font-size:13px;color:#555'>the table is read once and handed to each device's calculator</span>"]:::skip
+    A2 --> L1["① 只留 enable = 1、device_name 是本设备的行<br/><span style='font-size:13px;color:#555'>keep rows that are enabled and owned by this device</span>"]:::eng
+    L1 --> L2["② 公式解析成语法树，建「源点 → 依赖它的映射」索引<br/><span style='font-size:13px;color:#555'>parse formulas once and index each source to the mappings that depend on it</span>"]:::eng
+    L2 --> L3["③ 订阅每个源点的值变化信号，可跨设备<br/><span style='font-size:13px;color:#555'>subscribe to value changes of every source point, across devices</span>"]:::eng
+    L3 --> L4["④ 把目标点标记为被映射锁定<br/><span style='font-size:13px;color:#555'>lock the target points</span>"]:::eng
+    L4 --> L5["⑤ 每条映射立即算一遍<br/><span style='font-size:13px;color:#555'>evaluate every mapping once</span>"]:::eng
+  end
+  L5 --> A3["自动开启设备，协议开始监听<br/><span style='font-size:13px;color:#555'>devices auto-start and protocols listen</span>"]:::skip
+
+  subgraph WHY["源点为什么会变 · why a source changes"]
+    direction LR
+    W1["DUT 写 Modbus 06<br/><span style='font-size:13px;color:#555'>the DUT writes a register</span>"]:::drv
+    W2["模拟波形<br/><span style='font-size:13px;color:#555'>simulation</span>"]:::drv
+    W3["别的映射算出的结果<br/><span style='font-size:13px;color:#555'>the result of another mapping</span>"]:::drv
+    W4["手写<br/><span style='font-size:13px;color:#555'>a manual write</span>"]:::drv
+  end
+  A3 --> T0["源点值变化，发出信号<br/><span style='font-size:13px;color:#555'>a source point changes and signals</span>"]:::drv
+  W1 --> T0
+  W2 --> T0
+  W3 --> T0
+  W4 --> T0
+  T0 --> T1["计算器把依赖它的映射排队，先排的先算<br/>多次触发会合并；每台设备一个计算线程<br/><span style='font-size:13px;color:#555'>the calculator queues the dependent mappings, first in first out, repeated triggers coalesce, one thread per device</span>"]:::eng
+  T1 --> T2["取每个源点此刻的工程值 real_value，代入公式<br/><span style='font-size:13px;color:#555'>read each source's current real_value and evaluate</span>"]:::eng
+  T2 --> G1{"算得出来吗<br/><span style='font-size:13px;color:#555'>a valid result</span>"}:::gate
+  G1 -->|"否 no"| H["结果为空：目标点保持原值<br/>日志出现 Eval error<br/><span style='font-size:13px;color:#555'>empty result: the target keeps its old value</span>"]:::bad
+  G1 -->|"是 yes"| G2{"与目标点当前值相差超过 1e-6<br/><span style='font-size:13px;color:#555'>differs from the current value</span>"}:::gate
+  G2 -->|"否 no"| N["不写<br/><span style='font-size:13px;color:#555'>no write</span>"]:::skip
+  G2 -->|"是 yes"| W["写回，来源记为 MAPPING<br/>先改内存值，再调协议层 write_value<br/><span style='font-size:13px;color:#555'>write back as MAPPING: memory first, then the protocol</span>"]:::eng
+  W --> S["目标点变了，又发出信号<br/>下游映射接着算：级联<br/><span style='font-size:13px;color:#555'>the target signals again, and downstream mappings follow: the cascade</span>"]:::tgt
+  S -.->|"回到排队<br/><span style='font-size:13px;color:#555'>back to the queue</span>"| T1
+
+  subgraph RELOAD["热更新 · hot reload"]
+    direction TB
+    R1["界面或接口增删改映射<br/><span style='font-size:13px;color:#555'>a mapping is created, updated or deleted via UI or API</span>"]:::eng --> R2["那台设备立刻重做上面的 ① 到 ⑤，不用重启<br/><span style='font-size:13px;color:#555'>that device redoes steps 1 to 5 above without a restart</span>"]:::eng
+    R3["直接用 SQL 改表不会重载<br/>整进程重启后才生效<br/><span style='font-size:13px;color:#555'>a direct SQL edit is not reloaded, it takes effect only after a full restart</span>"]:::bad
+  end
+  S ~~~ R1

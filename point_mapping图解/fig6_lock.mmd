@@ -1,0 +1,21 @@
+graph LR
+  classDef gate fill:#fef9c3,stroke:#a16207,stroke-width:2px,color:#000
+  classDef who fill:#f3e8ff,stroke:#6b21a8,stroke-width:2px,color:#000
+  classDef bad fill:#fecaca,stroke:#b91c1c,stroke-width:2px,color:#000
+  classDef ok fill:#dcfce7,stroke:#15803d,stroke-width:2px,color:#000
+  classDef warn fill:#fce7f3,stroke:#be185d,stroke-width:2px,color:#000
+
+  LK["目标点被映射锁定<br/>is_locked_by_mapping = True<br/><span style='font-size:13px;color:#555'>a target point locked by its mapping</span>"]:::gate
+  LK --> Q{"谁要改它<br/><span style='font-size:13px;color:#555'>who writes it</span>"}:::gate
+  Q --> A["模拟器<br/><span style='font-size:13px;color:#555'>the simulator</span>"]:::who
+  A --> R1["不动它<br/><span style='font-size:13px;color:#555'>left alone</span>"]:::bad
+  Q --> B["手写：界面或 API<br/><span style='font-size:13px;color:#555'>a manual write via UI or API</span>"]:::who
+  B --> R2["拒绝，提示：请修改驱动点，或先停用对应映射<br/><span style='font-size:13px;color:#555'>rejected with a message: change a driver point, or disable the mapping first</span>"]:::bad
+  Q --> C["启动时的带宽初值推送<br/><span style='font-size:13px;color:#555'>the band-centre initial push at startup</span>"]:::who
+  C --> R3["跳过<br/><span style='font-size:13px;color:#555'>skipped</span>"]:::bad
+  Q --> D["映射写回，来源 = MAPPING<br/><span style='font-size:13px;color:#555'>the mapping's own write-back</span>"]:::who
+  D --> R4["放行<br/><span style='font-size:13px;color:#555'>allowed</span>"]:::ok
+  Q --> E["协议直写：别的客户端直接写寄存器<br/><span style='font-size:13px;color:#555'>a direct protocol write from another client</span>"]:::who
+  E --> R5["放行，但下次源点变化又被公式盖回<br/><span style='font-size:13px;color:#555'>allowed, but overwritten on the next source change</span>"]:::warn
+  U["停用或删除这条映射，然后重载<br/><span style='font-size:13px;color:#555'>disable or delete the mapping, then reload</span>"]:::ok
+  U -.->|"解锁<br/><span style='font-size:13px;color:#555'>unlock</span>"| LK
