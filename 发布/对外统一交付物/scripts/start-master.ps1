@@ -6,10 +6,12 @@
 #   DUT 的 2404 端口连不上（DUT 没起来或还在初始化）；
 #   DUT 的端口接受了连接又马上断开（半死的转发通道）；
 #   DUT 的端口通，但 DUT 还没连上仿真器（PLC-仿真 上没有客户端连接）——加 -Force 可跳过这一条。
-# 主站连上之后、发总召唤之前，先看 DUT 有没有回帧；一帧不回（连 STARTDT 的确认都没有）就不发总召唤、只报错。
-# 总召唤发出之后还要看 DUT 有没有回报文：一帧不回（半死连接）时接口照样报成功，只看接口会误判成就绪。
-# 这两道检查认的是"任意一帧"（STARTDT_CON、S 帧都算）：DUT 的链路层活着、应用层却不应答总召唤时两道都会放行，
-# 表现为第 4 步要等满约 10 秒才完成。1.0.8 起这种情况只是白等，不会卡住仿真器（本地补丁⑮）。
+# 主站连上之后、发第 4 步的总召唤之前，先看 DUT 有没有应答连上时自动发的那次总召唤；DUT 不应答就不发、只报错。
+# 第 4 步的总召唤发出之后还要看 DUT 有没有回确认帧：DUT 不应答时接口照样报成功，只看接口会误判成就绪。
+# 这两道检查只认总召唤（C_IC_NA_1）的确认帧——激活确认或激活终止。STARTDT 的确认、S 帧、TESTFR 都不算：
+# DUT 的链路层活着、应用层却不应答总召唤时，起主站那一步约 6 秒后报错，不会再等到第 4 步白等 10 秒。
+# 例外：通道参数把连上时的总召唤关掉（general_interrogation_on_connect=false）时，连上后不发总召唤，第一道检查没有可判的，
+# 只留第 4 步之后的那一道。
 param([switch]$Force)
 $ErrorActionPreference = 'Stop'
 $pkg = Split-Path $PSScriptRoot -Parent
@@ -91,14 +93,38 @@ function Get-AutoReadState {
     (Post 'api/devices/auto-read-status' @{ device_name = $master }).data.state
 }
 
+function Get-GiKind($hex) {
+    # 一段报文里总召唤帧（C_IC_NA_1，类型标识 100）的种类，返回数组：req 请求（激活，COT=6）、
+    # con 肯定确认（激活确认 COT=7 或激活终止 COT=10）、neg 否定确认（P/N=1）。
+    # 一段里可能连着好几帧，逐帧看；开头不是 68 的当是半帧，不看
+    $kinds = @()
+    for ($i = 0; ($i + 24 -le $hex.Length) -and ($hex.Substring($i, 2) -eq '68'); $i += 4 + 2 * $len) {
+        $len = [Convert]::ToInt32($hex.Substring($i + 2, 2), 16)
+        if ($len -lt 4 -or $i + 4 + 2 * $len -gt $hex.Length) { break }
+        if ($len -lt 12) { continue }
+        if ([Convert]::ToInt32($hex.Substring($i + 4, 2), 16) -band 1) { continue }
+        if ([Convert]::ToInt32($hex.Substring($i + 12, 2), 16) -ne 100) { continue }
+        $cot = [Convert]::ToInt32($hex.Substring($i + 16, 2), 16)
+        switch ($cot -band 0x3f) {
+            6 { $kinds += 'req' }
+            { $_ -eq 7 -or $_ -eq 10 } { if ($cot -band 0x80) { $kinds += 'neg' } else { $kinds += 'con' } }
+        }
+    }
+    return $kinds
+}
+
 function Get-FrameStat {
-    # 主站报文缓存里最近一次收到（rx）和发出（tx）报文的时间戳（epoch 秒），没有就是 0
-    $rx = 0; $tx = 0
+    # 主站报文缓存里最近一次收到（rx）和发出（tx）报文的时间戳（epoch 秒），以及其中总召唤帧的时间戳：
+    # 发出的请求（req）、收到的肯定确认（con）、收到的否定确认（neg）；没有就是 0
+    $st = @{ rx = 0; tx = 0; req = 0; con = 0; neg = 0 }
     $msgs = @((Post 'api/devices/messages' @{ device_name = $master; limit = 200 }).data.messages)
     foreach ($m in $msgs) {
-        if ($m.direction -eq 'RX') { $rx = $m.timestamp } elseif ($m.direction -eq 'TX') { $tx = $m.timestamp }
+        if ($m.timestamp -gt $st[$m.direction]) { $st[$m.direction] = $m.timestamp }
+        foreach ($k in (Get-GiKind $m.raw_hex)) {
+            if ($m.timestamp -gt $st[$k]) { $st[$k] = $m.timestamp }
+        }
     }
-    return @{ rx = $rx; tx = $tx }
+    return $st
 }
 
 $alive = $false
@@ -126,7 +152,7 @@ if ($info.server_status) {
     if (-not $Force -and $plc.server_status -and $plc.connection_monitoring_supported -and $plc.current_connection_count -lt 1) {
         Fail "DUT 的端口已通，但 DUT 还没连上仿真器（PLC-仿真 上没有客户端连接）。主站等 DUT 连上之后再起才稳妥。补救：等 DUT 走完初始化（日志出现 rtdbManager start，PLC-仿真 上出现 DUT 的连接）再重跑本脚本；确认 DUT 已就绪、仍要现在起主站，加 -Force。"
     }
-    $rx0 = (Get-FrameStat).rx
+    $pre = Get-FrameStat
     try {
         Post 'api/devices/start' @{ device_name = $master } | Out-Null
     } catch {
@@ -136,21 +162,29 @@ if ($info.server_status) {
         Fail "主站-仿真 启动失败（$(Get-ApiMessage $err)）。补救：确认 DUT $peer 在运行、2404 端口通，然后重跑本脚本。"
     }
     Write-Host "[2/4] 主站-仿真 已启动（对端 $peer）"
-    # 连上的那一刻主站发 STARTDT、包装层又发一次总召唤，DUT 的转发通道正常时 1 秒内就有回帧（STARTDT_CON 就算，不要求应答总召唤）。
-    # 端口通着却一帧不应（半死）时不去调第 4 步的总召唤接口：
+    # 连上的那一刻主站发 STARTDT，DUT 确认之后包装层发一次总召唤；DUT 的转发通道正常时 1 秒内就回总召唤的确认帧。
+    # DUT 不应答总召唤（一帧不回，或只回 STARTDT 的确认、S 帧）时不去调第 4 步的总召唤接口：
     # DUT 不应答时那个接口要等满超时（每个站约 10 秒）才返回。1.0.8 起这个等待在工作线程里，仿真器照常收发；
     # 包 ≤1.0.7 里它会把整个仿真器卡住约 10 秒（期间 PLC-仿真、NCS-仿真 也不应答），被测端 PLC 通道随之超时、
     # 请求/应答错位，表现为 yx312/313 这类遥信反复分合的告警风暴。
-    $answered0 = $false
-    $stat = $null
+    $stat = $pre
     for ($i = 0; $i -lt 6; $i++) {
         Start-Sleep 1
         $stat = Get-FrameStat
-        if ($stat.tx -eq 0) { break }
-        if ($stat.rx -gt $rx0) { $answered0 = $true; break }
+        if ($stat.con -gt $pre.con -or $stat.neg -gt $pre.neg) { break }
     }
-    if ($stat.tx -gt 0 -and -not $answered0) {
-        Fail "主站-仿真 连上了 DUT $peer，但 DUT 没有回任何报文（连上时自动发的总召唤没有应答）：DUT 的 IEC 104 转发通道没有在应答（多半是没走完初始化，或留着半死连接）。不去发总召唤——DUT 不应答时总召唤接口要等满约 10 秒才返回（包 ≤1.0.7 里这 10 秒还卡住整个仿真器，被测端 PLC 通道会超时错位）。补救：等 DUT 走完初始化（日志出现 rtdbManager start）后重跑本脚本；仍不行就重启 DUT 再重跑。"
+    $skip = '不去发总召唤——DUT 不应答时总召唤接口要等满约 10 秒才返回（包 ≤1.0.7 里这 10 秒还卡住整个仿真器，被测端 PLC 通道会超时错位）。'
+    $fix = '补救：等 DUT 走完初始化（日志出现 rtdbManager start）后重跑本脚本；仍不行就重启 DUT 再重跑。'
+    if ($stat.tx -gt $pre.tx) {
+        if ($stat.rx -le $pre.rx) {
+            Fail "主站-仿真 连上了 DUT $peer，但 DUT 没有回任何报文（连 STARTDT 的确认都没有）：DUT 的 IEC 104 转发通道没有在应答（多半是没走完初始化，或留着半死连接）。$skip$fix"
+        }
+        if ($stat.neg -gt $pre.neg) {
+            Fail "主站-仿真 连上了 DUT $peer，DUT 对连上时自动发的总召唤回了否定的确认（拒绝总召唤）：DUT 的 IEC 104 转发通道没有正常工作（多半是没走完初始化，或留着半死连接）。$skip$fix"
+        }
+        if ($stat.req -gt $pre.req -and $stat.con -le $pre.con) {
+            Fail "主站-仿真 连上了 DUT $peer，DUT 回了报文（STARTDT 的确认这类），但没有回总召唤的确认帧：DUT 的 IEC 104 转发通道链路层通着、应用层却没有在应答（多半是没走完初始化，或留着半死连接）。$skip$fix"
+        }
     }
 }
 
@@ -180,7 +214,7 @@ if ((Get-AutoReadState) -eq 'running') {
 
 $before = Get-FrameStat
 try {
-    # 这个接口同步等 DUT 的应答：DUT 正常时不到 1 秒，不应答时每个站等满约 10 秒才返回（所以上面先确认 DUT 回帧），超时放宽。
+    # 这个接口同步等 DUT 的应答：DUT 正常时不到 1 秒，不应答时每个站等满约 10 秒才返回，超时放宽。
     # 1.0.8 起等待在工作线程里，不卡事件循环
     Post 'api/devices/iec104-interrogation' @{ device_name = $master } 90 | Out-Null
 } catch {
@@ -192,16 +226,21 @@ try {
 if ($before.tx -eq 0) {
     Write-Host '[4/4] 总召唤已发送（报文捕获没有开，无法核对 DUT 是否应答）'
 } else {
-    # DUT 不回话时总召唤接口照样返回成功（帧发出去了），所以再看总召唤之后 DUT 有没有回报文
-    $answered = $false
+    # DUT 不回话时总召唤接口照样返回成功（帧发出去了），所以再看 DUT 有没有回总召唤的确认帧
+    $stat = $before
     for ($i = 0; $i -lt 5; $i++) {
-        if ((Get-FrameStat).rx -gt $before.rx) { $answered = $true; break }
+        $stat = Get-FrameStat
+        if ($stat.con -gt $before.con -or $stat.neg -gt $before.neg) { break }
         Start-Sleep 1
     }
-    if (-not $answered) {
-        Fail "总召唤发出去了，但 DUT $peer 没有回报文：TCP 连得上，DUT 的 IEC 104 转发通道却没有在应答（多半是没走完初始化，或留着半死连接）。补救：等 DUT 走完初始化（日志出现 rtdbManager start）后重跑本脚本；仍不行就重启 DUT 再重跑。"
+    $fix = '补救：等 DUT 走完初始化（日志出现 rtdbManager start）后重跑本脚本；仍不行就重启 DUT 再重跑。'
+    if ($stat.neg -gt $before.neg) {
+        Fail "总召唤发出去了，DUT $peer 回的是否定的确认（拒绝总召唤）：DUT 的 IEC 104 转发通道没有正常工作。$fix"
     }
-    Write-Host '[4/4] 总召唤已发送，DUT 有应答'
+    if ($stat.con -le $before.con) {
+        Fail "总召唤发出去了，但 DUT $peer 没有回总召唤的确认帧（激活确认或激活终止；STARTDT 的确认、S 帧不算）：TCP 连得上，DUT 的 IEC 104 转发通道却没有在应答总召唤（多半是没走完初始化，或留着半死连接）。$fix"
+    }
+    Write-Host '[4/4] 总召唤已发送，DUT 已确认'
 }
 
 Write-Host ''
