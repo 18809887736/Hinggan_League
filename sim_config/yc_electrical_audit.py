@@ -15,7 +15,7 @@
            均经 INT16 截断）。铭牌按一次图 D-01：1#=6、2#=15、3#=15、4#=6 MW（2026-11-27 裁定）；
            DUT 的 GENERATOR 表在 3#、4# 上与此相反。
   B 机组   有功 P 在 [0, 铭牌] 内；指令反馈 = 限幅后的派发；实发与指令反馈之差不超过跟踪偏差上限
-           （6 MW 机组 0.02 MW、15 MW 机组 0.045 MW）；I·√3·U·cosφ = P；Q = P·tanφ；
+           （6 MW 机组 0.02 MW、15 MW 机组 0.045 MW）；cosφ = P/√(P²+Q²)；I·√3·U = √(P²+Q²)；
            三相电流相等；三个线电压相等。
   C 母线   母线 P、Q = 所挂机组之和；母线 cosφ = P/√(P²+Q²)；母线 I·√3·U = √(P²+Q²)；
            同一母线电压等于所挂机组机端电压；全系统频率一致。
@@ -32,6 +32,10 @@
 跟踪偏差：按「开始」后机组实发在"限幅后的派发值 ± 跟踪偏差上限"内起伏，派发值在铭牌及以上时只有负向一半
 （机组不能超额定，如 6 MW 机组在 5.98~6.00 之间），母线有功随之小幅起伏；指令反馈恒等于命令本身。
 不按「开始」（或刚启动）时偏差为 0；按过「开始」再停止后偏差停在当时的值上，不超过上限。
+
+机组 cosφ、电流改由 P、Q、U 算出之后（包 1.0.7 起），B 组这两条判据不能写成"I·√3·U·cosφ = P""Q = P·tanφ"：
+cosφ 由映射算出、接口读数舍入到三位小数，拿它当精确输入去反推无功，15 MW 机组的偏差可达 0.02 Mvar，
+超出静止态容差。有功、无功同时为 0 时 cosφ 没有定义，报"无法计算"。
 """
 import argparse
 import itertools
@@ -75,6 +79,7 @@ for _c in PLC_FIXED:
 # 波动时派生量由映射逐条更新，采样若落在更新窗口内会看到"一半新一半旧"，偏差量级 = 源点一拍的漂移量
 #（隔离实测：电流 ≤2 A、无功 ≤0.06 Mvar、频率 ≤0.01 Hz），持续不到 0.1 s；停止波动后恢复严格一致。
 TOL = {"P": (0.01, 0.01), "S": (0.01, 0.05), "Q": (0.01, 0.05), "I": (0.05, 3.0), "U": (0.005, 0.02), "F": (0.005, 0.012), "SUM": (0.005, 0.08),
+       "PF": (0.001, 0.005),  # PF：机组 cosφ（由 P、Q 算出后读数舍入到三位小数，误差最多 0.0005）
        "DEV": (0.0005, 0.02),  # DEV：实发与指令反馈之差超出跟踪偏差上限的量
        "UNIT": (0, 0)}  # UNIT：单位不符的条数（0 为通过）。注意 U 是电压的容差键，不要混用
 
@@ -155,8 +160,9 @@ def residuals(v, lim):
         put("B 机组%d 实发与指令反馈之差 ≤ %g" % (k, u["DEV"]), max(abs(P - g(u["FB"])) - u["DEV"], 0) if None not in (P, g(u["FB"])) else None, "DEV")
         if None in (Q, I, PF, U):
             continue
-        put("B 机组%d I·√3·U·cosφ = P" % k, I * SQ3 * U * PF / 1000 - P if U and PF else None, "S")
-        put("B 机组%d Q = P·tanφ" % k, Q - P * math.sqrt(1 / (PF * PF) - 1) if PF else None, "Q")
+        # 机组 cosφ、电流由 P、Q、U 算出（包 1.0.7 起）：与母线判据同形。cosφ 读数只有三位小数，不能拿它反推无功
+        put("B 机组%d cosφ = P/√(P²+Q²)" % k, PF - P / math.hypot(P, Q) if P or Q else None, "PF")
+        put("B 机组%d I·√3·U = √(P²+Q²)" % k, I * SQ3 * U / 1000 - math.hypot(P, Q) if U else None, "S")
         put("B 机组%d 三相电流相等" % k, max(abs(g(u["Ia"]) - g(u["Ib"])), abs(g(u["Ia"]) - g(u["Ic"]))), "I")
         put("B 机组%d 线电压相等" % k, max(abs(U - g(u["Ubc"])), abs(U - g(u["Uca"]))), "U")
     for k, b in BUSES.items():
@@ -238,7 +244,7 @@ def main():
     for name, (res, tol) in worst.items():
         if name not in failed or name in ures:
             continue
-        detail = "无法计算（电压或功率因数为 0）" if math.isinf(res) else "最大偏差 %.4f（容差 %g）" % (res, tol)
+        detail = "无法计算（读不到值，或电压为 0，或有功、无功同时为 0）" if math.isinf(res) else "最大偏差 %.4f（容差 %g）" % (res, tol)
         print("  [不通过] %-44s %s" % (name, detail))
     for name, (_, _, note) in ures.items():
         if name in failed:

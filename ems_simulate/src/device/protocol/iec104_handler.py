@@ -788,8 +788,10 @@ class IEC104ClientHandler(ClientHandler):
         """
         if not self._client or (not self.is_running and not await self._try_reconnect()):
             return False
+        # 本地补丁⑮：c104 的 interrogation() 同步等对端应答（不应答时每站等满命令超时 10 秒），放到工作线程里等。
+        # 原先直接在事件循环线程上调用，等待期间 PLC-仿真、NCS-仿真 也一并不应答，被测端 PLC 通道会超时、请求与应答错位
         # 向所有站发送总召唤
-        return self._client.send_interrogation(common_address=None)
+        return await asyncio.to_thread(self._client.send_interrogation, None)
 
     async def active_read_value_async(self, point: BasePoint) -> Any:
         """主动读取测点值（发送C_RD_NA_1网络请求获取最新值）
@@ -810,8 +812,9 @@ class IEC104ClientHandler(ClientHandler):
 
         common_address = self._get_station_for_point(point)
 
-        # 调用客户端的主动读取方法（发送网络请求）
-        c104_value = self._client.active_read_point(
+        # 本地补丁⑮：active_read_point 里的 point.read() 同步等对端应答（另有固定 sleep），放到工作线程里，原因同 send_interrogation
+        c104_value = await asyncio.to_thread(
+            self._client.active_read_point,
             io_address=int(point.address),
             common_address=common_address,
         )
@@ -847,7 +850,8 @@ class IEC104ClientHandler(ClientHandler):
         """异步写入测点值"""
         if not self._client or (not self.is_running and not await self._try_reconnect()):
             return False
-        return self.write_value(point, value)
+        # 本地补丁⑮：write_point 发命令后同步等对端的 ACT_CON（不应答时等满命令超时 10 秒），放到工作线程里，原因同 send_interrogation
+        return await asyncio.to_thread(self.write_value, point, value)
 
     def add_points(self, points: list[BasePoint]) -> None:
         """添加测点到 IEC104 客户端

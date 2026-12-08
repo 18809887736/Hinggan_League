@@ -66,6 +66,7 @@ New-Item -ItemType Directory (Join-Path $out 'tools') | Out-Null
 Copy-Item (Join-Path $repo 'sim_config\ems_local.py') (Join-Path $out 'tools\')
 Copy-Item $sqlite (Join-Path $out 'tools\')
 Copy-Item (Join-Path $repo 'sim_config\point-units-20261128.sql') (Join-Path $out 'tools\')
+Copy-Item (Join-Path $repo 'sim_config\electrical-layer-pqu-20261207.sql') (Join-Path $out 'tools\')
 robocopy (Join-Path $here 'scripts') (Join-Path $out 'scripts') /E /NFL /NDL /NJH /NJS /NP | Out-Null
 Copy-Item (Join-Path $here '部署说明.md') $out
 Copy-Item (Join-Path $here '割接与回滚手册.md') $out

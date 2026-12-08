@@ -6,7 +6,10 @@
 #   DUT 的 2404 端口连不上（DUT 没起来或还在初始化）；
 #   DUT 的端口接受了连接又马上断开（半死的转发通道）；
 #   DUT 的端口通，但 DUT 还没连上仿真器（PLC-仿真 上没有客户端连接）——加 -Force 可跳过这一条。
-# 总召唤发出之后还要看 DUT 有没有回报文：端口通着却不应答（半死连接）时接口照样报成功，只看接口会误判成就绪。
+# 主站连上之后、发总召唤之前，先看 DUT 有没有回帧；一帧不回（连 STARTDT 的确认都没有）就不发总召唤、只报错。
+# 总召唤发出之后还要看 DUT 有没有回报文：一帧不回（半死连接）时接口照样报成功，只看接口会误判成就绪。
+# 这两道检查认的是"任意一帧"（STARTDT_CON、S 帧都算）：DUT 的链路层活着、应用层却不应答总召唤时两道都会放行，
+# 表现为第 4 步要等满约 10 秒才完成。1.0.8 起这种情况只是白等，不会卡住仿真器（本地补丁⑮）。
 param([switch]$Force)
 $ErrorActionPreference = 'Stop'
 $pkg = Split-Path $PSScriptRoot -Parent
@@ -123,6 +126,7 @@ if ($info.server_status) {
     if (-not $Force -and $plc.server_status -and $plc.connection_monitoring_supported -and $plc.current_connection_count -lt 1) {
         Fail "DUT 的端口已通，但 DUT 还没连上仿真器（PLC-仿真 上没有客户端连接）。主站等 DUT 连上之后再起才稳妥。补救：等 DUT 走完初始化（日志出现 rtdbManager start，PLC-仿真 上出现 DUT 的连接）再重跑本脚本；确认 DUT 已就绪、仍要现在起主站，加 -Force。"
     }
+    $rx0 = (Get-FrameStat).rx
     try {
         Post 'api/devices/start' @{ device_name = $master } | Out-Null
     } catch {
@@ -132,6 +136,22 @@ if ($info.server_status) {
         Fail "主站-仿真 启动失败（$(Get-ApiMessage $err)）。补救：确认 DUT $peer 在运行、2404 端口通，然后重跑本脚本。"
     }
     Write-Host "[2/4] 主站-仿真 已启动（对端 $peer）"
+    # 连上的那一刻主站发 STARTDT、包装层又发一次总召唤，DUT 的转发通道正常时 1 秒内就有回帧（STARTDT_CON 就算，不要求应答总召唤）。
+    # 端口通着却一帧不应（半死）时不去调第 4 步的总召唤接口：
+    # DUT 不应答时那个接口要等满超时（每个站约 10 秒）才返回。1.0.8 起这个等待在工作线程里，仿真器照常收发；
+    # 包 ≤1.0.7 里它会把整个仿真器卡住约 10 秒（期间 PLC-仿真、NCS-仿真 也不应答），被测端 PLC 通道随之超时、
+    # 请求/应答错位，表现为 yx312/313 这类遥信反复分合的告警风暴。
+    $answered0 = $false
+    $stat = $null
+    for ($i = 0; $i -lt 6; $i++) {
+        Start-Sleep 1
+        $stat = Get-FrameStat
+        if ($stat.tx -eq 0) { break }
+        if ($stat.rx -gt $rx0) { $answered0 = $true; break }
+    }
+    if ($stat.tx -gt 0 -and -not $answered0) {
+        Fail "主站-仿真 连上了 DUT $peer，但 DUT 没有回任何报文（连上时自动发的总召唤没有应答）：DUT 的 IEC 104 转发通道没有在应答（多半是没走完初始化，或留着半死连接）。不去发总召唤——DUT 不应答时总召唤接口要等满约 10 秒才返回（包 ≤1.0.7 里这 10 秒还卡住整个仿真器，被测端 PLC 通道会超时错位）。补救：等 DUT 走完初始化（日志出现 rtdbManager start）后重跑本脚本；仍不行就重启 DUT 再重跑。"
+    }
 }
 
 if ((Get-AutoReadState) -eq 'running') {
@@ -160,7 +180,8 @@ if ((Get-AutoReadState) -eq 'running') {
 
 $before = Get-FrameStat
 try {
-    # DUT 不应答时这个接口会等满每个站约 10 秒才返回，超时放宽
+    # 这个接口同步等 DUT 的应答：DUT 正常时不到 1 秒，不应答时每个站等满约 10 秒才返回（所以上面先确认 DUT 回帧），超时放宽。
+    # 1.0.8 起等待在工作线程里，不卡事件循环
     Post 'api/devices/iec104-interrogation' @{ device_name = $master } 90 | Out-Null
 } catch {
     $err = $_
