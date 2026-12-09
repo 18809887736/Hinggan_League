@@ -6,8 +6,7 @@
 
 | 条目 | 入库 | 说明 |
 |---|---|---|
-| `部署说明.md` | ✓ | 目标机 5 步部署 + 已知事项（杀软/大小写/假活等） |
-| `割接与回滚手册.md` | ✓ | DUT 切换与回滚完整操作序列 |
+| `部署说明.md`、`割接与回滚手册.md` | ✓ | 历史手册母版，仅留档备查；2026-12-09 起不再拷入交付包 |
 | `scripts/` | ✓ | start / start-master / stop / set-site / write-baseline / allow-ports（PowerShell） |
 | `assets/ems.dump.sql` | ✓ | 迁移基线库的文本 dump（24 表对账过的快照，make-package 由此重建 ems.db） |
 | `make-package.ps1` | ✓ | 一键组装 `ems-sim-win-<版本>/` 与 zip |
@@ -27,4 +26,4 @@ cd C:\work\Hinggan_League\发布\对外统一交付物
 ## 注意
 
 - zip 与组装目录已 gitignore；`assets/ems.dump.sql` 是唯一入库的数据基线，改动后重跑 make-package 即可。
-- 构建机上联想杀软（火绒引擎）按 exe 位置拦未签名程序写文件——**在本机构建的包目录里直接试跑会被拦**，冒烟请在目标机或杀软加白后进行（见《部署说明.md》已知事项）。
+- 构建机上联想杀软（火绒引擎）按 exe 位置拦未签名程序写文件——**在本机构建的包目录里直接试跑会被拦**，冒烟请在目标机或杀软加白后进行（已知事项明细见本目录留档的《部署说明.md》）。

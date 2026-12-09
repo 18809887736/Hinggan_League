@@ -61,20 +61,18 @@ robocopy $src (Join-Path $out 'source') /E /NFL /NDL /NJH /NJS /NP `
 if ($LASTEXITCODE -ge 8) { throw "robocopy source 失败 ($LASTEXITCODE)" }
 Write-Host '[4/6] source\ 已拷入（GPL 全源码）'
 
-# 5) tools + scripts + 文档
+# 5) tools + scripts
 New-Item -ItemType Directory (Join-Path $out 'tools') | Out-Null
 Copy-Item (Join-Path $repo 'sim_config\ems_local.py') (Join-Path $out 'tools\')
 Copy-Item $sqlite (Join-Path $out 'tools\')
 Copy-Item (Join-Path $repo 'sim_config\point-units-20261128.sql') (Join-Path $out 'tools\')
 Copy-Item (Join-Path $repo 'sim_config\electrical-layer-pqu-20261207.sql') (Join-Path $out 'tools\')
 robocopy (Join-Path $here 'scripts') (Join-Path $out 'scripts') /E /NFL /NDL /NJH /NJS /NP | Out-Null
-Copy-Item (Join-Path $here '部署说明.md') $out
-Copy-Item (Join-Path $here '割接与回滚手册.md') $out
-Write-Host '[5/6] tools / scripts / 文档已拷入'
+Write-Host '[5/6] tools / scripts 已拷入'
 
 # 6) 压缩（Compress-Archive 会被运行中仿真器持有的文件锁卡住，走 python 共享读打包）
 python -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', root_dir=sys.argv[1])" $out
 $sz = '{0:N1} MB' -f ((Get-Item $zip).Length / 1MB)
 Write-Host "[6/6] zip 已生成：$zip（$sz）"
 Write-Host ''
-Write-Host '组装完成。目标机部署见《部署说明.md》；本机构建机上杀软会拦新位置 exe 试跑，冒烟请在目标机做'
+Write-Host '组装完成。本机构建机上杀软会拦新位置 exe 试跑，冒烟请在目标机做'
