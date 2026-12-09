@@ -7,7 +7,7 @@
 | 条目 | 入库 | 说明 |
 |---|---|---|
 | `部署说明.md`、`割接与回滚手册.md` | ✓ | 历史手册母版，仅留档备查；2026-12-09 起不再拷入交付包 |
-| `scripts/` | ✓ | start / start-master / stop / set-site / write-baseline / allow-ports（PowerShell） |
+| `scripts/` | ✓ | 启停脚本母版（6 个 PowerShell 脚本）；2026-12-09 起不随包交付，仅留档 |
 | `assets/ems.dump.sql` | ✓ | 迁移基线库的文本 dump（24 表对账过的快照，make-package 由此重建 ems.db） |
 | `make-package.ps1` | ✓ | 一键组装 `ems-sim-win-<版本>/` 与 zip |
 | `ems-sim-win-*/`、`*.zip` | ✗ gitignore | 组装产物（约 130MB），走拷贝分发（GitHub 单文件 100MB 上限） |

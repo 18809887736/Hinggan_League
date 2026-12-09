@@ -61,14 +61,13 @@ robocopy $src (Join-Path $out 'source') /E /NFL /NDL /NJH /NJS /NP `
 if ($LASTEXITCODE -ge 8) { throw "robocopy source 失败 ($LASTEXITCODE)" }
 Write-Host '[4/6] source\ 已拷入（GPL 全源码）'
 
-# 5) tools + scripts
+# 5) tools
 New-Item -ItemType Directory (Join-Path $out 'tools') | Out-Null
 Copy-Item (Join-Path $repo 'sim_config\ems_local.py') (Join-Path $out 'tools\')
 Copy-Item $sqlite (Join-Path $out 'tools\')
 Copy-Item (Join-Path $repo 'sim_config\point-units-20261128.sql') (Join-Path $out 'tools\')
 Copy-Item (Join-Path $repo 'sim_config\electrical-layer-pqu-20261207.sql') (Join-Path $out 'tools\')
-robocopy (Join-Path $here 'scripts') (Join-Path $out 'scripts') /E /NFL /NDL /NJH /NJS /NP | Out-Null
-Write-Host '[5/6] tools / scripts 已拷入'
+Write-Host '[5/6] tools 已拷入'
 
 # 6) 压缩（Compress-Archive 会被运行中仿真器持有的文件锁卡住，走 python 共享读打包）
 python -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', root_dir=sys.argv[1])" $out
