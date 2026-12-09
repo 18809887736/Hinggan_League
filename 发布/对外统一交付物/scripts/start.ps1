@@ -79,7 +79,7 @@ if ($NoMaster) {
     Write-Host "Web 界面: $base"
     Write-Host '下一步（按这个顺序最稳妥）：'
     Write-Host '  1) 重启 DUT：kill → 静置 ≥80 秒 → 拉起，等 DUT 自己的日志出现 rtdbManager start'
-    Write-Host '     （~/QCzt2016/build/logfile/<日期>/qplantagcserverlog.txt，命令见《割接与回滚手册.md》第一节第 4 步）'
+    Write-Host '     （~/QCzt2016/build/logfile/<日期>/qplantagcserverlog.txt）'
     Write-Host '  2) 再跑本目录的 start-master.ps1：起主站-仿真、开自动读取、发总召唤'
     Write-Host '  这期间不要在 Web 界面上手动启动 主站-仿真；改点值跑 write-baseline.ps1'
     return
@@ -102,5 +102,5 @@ Write-Host '[3/3] 主站 autoread + 总召唤完成'
 
 Write-Host ''
 Write-Host "启动完成。Web 界面: $base"
-Write-Host '提醒: 仿真器重启后 DUT 要重启一次才会重连（见割接手册）；改点值跑 write-baseline.ps1'
+Write-Host '提醒: 仿真器重启后 DUT 要重启一次才会重连；改点值跑 write-baseline.ps1'
 Write-Host '      换包或重启后要重启 DUT 的，按更稳妥的顺序: stop.ps1 → start.ps1 -NoMaster → 重启 DUT → start-master.ps1'

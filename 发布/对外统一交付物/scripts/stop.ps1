@@ -6,4 +6,4 @@ if ($procs) {
 } else {
     Write-Host '未在运行'
 }
-Write-Host '提醒: DUT 的 104 采集通道对不干净断线不自愈——下次 start.ps1 后需按割接手册重启 DUT'
+Write-Host '提醒: DUT 的 104 采集通道对不干净断线不自愈——下次 start.ps1 后需重启 DUT'

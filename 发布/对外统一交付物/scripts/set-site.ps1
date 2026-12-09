@@ -18,4 +18,4 @@ Write-Host ''
 Write-Host '=== DUT 侧需要执行的修改（麒麟 VM，先备份实时库）==='
 Write-Host "cp /home/syth/QCzt2016/database/qplantagcrtdb.db /home/syth/QCzt2016/database/qplantagcrtdb.db.bak-cut"
 Write-Host "sqlite3 /home/syth/QCzt2016/database/qplantagcrtdb.db `"UPDATE PORT_NET SET remote_address='$myIp' WHERE remote_address='10.0.0.9';`""
-Write-Host '（随后重启 DUT，完整步骤见《割接与回滚手册.md》）'
+Write-Host '（随后重启 DUT）'
